@@ -14,6 +14,7 @@ A simple Python 3 script used to automatically:
 - compare the two, merging any new tracks or entire playlists
 - push the updated playlists back to Plex using the Plex Playlist API (https://forums.plex.tv/t/can-plexamp-read-and-use-m3u-playlists/234179/21)
 - copy the updated playlists back to your local directory
+- list the tracks that came from Plex
 
 This will keep Plex playlists and local playlists synchronised.
 If you want to delete a playlist or song from a playlist, it must be removed from BOTH local and Plex playlists.
