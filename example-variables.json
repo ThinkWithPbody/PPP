@@ -9,5 +9,6 @@
     "local_prepend": "Z:\\Media\\Music\\",
     "plex_prepend": "/mnt/Media/Music",
     "local_convert": "w2u",
-    "plex_convert": false
+    "plex_convert": false,
+    "local_extension": ".m3u"
 }
