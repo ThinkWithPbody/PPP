@@ -625,6 +625,7 @@ for filename in os.listdir(_local):
         br()
 
 # Merges playlists from tmp/local/ and tmp/plex/ and puts the output in tmp/merged
+from_plex = {}
 for filename in os.listdir(_local):
 
     print(('Merging: ' + filename))
@@ -645,6 +646,9 @@ for filename in os.listdir(_local):
     for line in plex_tracks:  # Writes plex_tracks to merged playlist
         f.write(line + '\n')
     f.close()
+
+    if plex_tracks:
+        from_plex[filename] = plex_tracks
 
 br()
 
@@ -720,6 +724,9 @@ for playlist in os.listdir(_local):
     shutil.copy2(os.path.join(_local, playlist), target_path)
 
 br()
+
+for filename, tracks in sorted(from_plex.items()):
+    print('From Plex: ' + filename[:-len('.m3u')], *tracks, sep='\n  ')
 
 if failed:
     print('\nERROR: %d playlists failed to update to plex' % failed)
