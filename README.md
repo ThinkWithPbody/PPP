@@ -9,7 +9,7 @@
 ---
 
 A simple Python 3 script used to automatically:
-- load .m3u playlists from a local directory (maybe your MusicBee library... **Can't be the same directory as your PPP installation!**)
+- load .m3u or .m3u8 playlists from a local directory (maybe your MusicBee library... **Can't be the same directory as your PPP installation!**)
 - load music playlists from Plex
 - compare the two, merging any new tracks or entire playlists
 - push the updated playlists back to Plex using the Plex Playlist API (https://forums.plex.tv/t/can-plexamp-read-and-use-m3u-playlists/234179/21)
@@ -76,6 +76,7 @@ Running setup should help you find all these variables!
 | `plex_prepend` | path to be ignored in Plex playlists | `"/mnt/Media/Music"` |
 | `local_convert` | only if local playlists are in a different directory format to your PPP machine | `"w2u"` |
 | `plex_convert` | only if you Plex playlists are in a different directory format to your PPP machine | `False` |
+| `local_extension` | optional, default `".m3u"`. Set `".m3u8"` if your player (such as foobar2000) garbles non-ASCII file names in a `.m3u`. Only files with this extension are synced, so rename existing playlists when you switch | `".m3u8"` |
 
 
     --- EXAMPLE LOCAL_PLAYLIST ---

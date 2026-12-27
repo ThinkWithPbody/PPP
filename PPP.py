@@ -3,7 +3,7 @@
 
 """
 --- PPP (Plex Playlist Pusher) ---
-Synchronises playlists between local files (.m3u) and Plex playlists.
+Synchronises playlists between local files (.m3u or .m3u8) and Plex playlists.
 If there are differences between local and Plex playlists, both will be
 merged and duplicates deleted; meaning tracks can be added on one and
 updated on both... but must be deleted on BOTH to remove completely
@@ -233,16 +233,21 @@ def setupVariables():
 
     # Look for playlists
     playlistsFound = False
+    local_extension = '.m3u'
     for root, _, files in os.walk(local_playlists):
         for file in files:
-            if file.endswith('.m3u'):
-                playlistsFound = True
-                playlist = io.open(
-                    os.path.join(root, file), 'r', encoding='utf8').read().splitlines()
-                break
+            if file.endswith(('.m3u', '.m3u8')):
+                tracks = readLocalPlaylist(os.path.join(root, file))
+                if tracks:  # a header-only file has no path to detect from
+                    playlistsFound = True
+                    playlist = tracks
+                    local_extension = '.m3u8' if file.endswith('.m3u8') else '.m3u'
+                    break
+        if playlistsFound:
+            break
 
     if not playlistsFound:
-        print("ERROR: We couldn't find any .m3u playlists!")
+        print("ERROR: We couldn't find any .m3u or .m3u8 playlists with tracks!")
         input("If this is expected (i.e. you want to sync playlists from Plex) press enter to continue...")
 
     local_unix = playlist[0].startswith("/")
@@ -310,6 +315,7 @@ def setupVariables():
     v["plex_prepend"] = plex_prepend
     v["local_convert"] = local_convert
     v["plex_convert"] = plex_convert
+    v["local_extension"] = local_extension
 
     try:
         with open('variables.json', 'w') as f:
@@ -329,7 +335,7 @@ def setupVariables():
 
 def getArguments():
     desc = "PPP " + vers + ".\n Syncs playlists between Plex and a local directory \n \
-    containing .m3u playlist files."
+    containing .m3u or .m3u8 playlist files."
 
     parser = argparse.ArgumentParser(description=desc)
 
@@ -424,9 +430,9 @@ def setupFolders():
 
 
 def convertPath(path, convert, invert):
-    if convert == False:
+    if convert not in ('w2u', 'u2w'):  # false, or a mistyped "False"
         return path
-    elif (convert == 'w2u' and not invert) or (convert == 'u2w' and invert):
+    elif convert == ('w2u' if invert else 'u2w'):
         return path.replace("/", "\\")
     else:
         return path.replace("\\", "/")
@@ -437,6 +443,13 @@ def stripPrepend(path, prepend, invert):
         return path.replace(prepend, '')
     else:
         return prepend + path
+
+
+def readLocalPlaylist(path):
+    # utf-8-sig drops a BOM; '#' lines are m3u tags, not tracks
+    with io.open(path, 'r', encoding='utf-8-sig') as f:
+        return [line for line in f.read().splitlines()
+                if line.strip() and not line.startswith('#')]
 
 
 # --- MAIN ---
@@ -517,6 +530,12 @@ else:
     check_ssl = True
 br()
 
+# Local playlist extension; working files in .tmp are always .m3u
+ext = v.get('local_extension', '.m3u')
+if ext not in ('.m3u', '.m3u8'):
+    print('ERROR: local_extension in variables.json must be ".m3u" or ".m3u8"')
+    raise SystemExit
+
 # Create tmp and backup folders if required
 _tmp = os.path.join(v["working_directory"], '.tmp')
 _local = os.path.join(_tmp, 'local')
@@ -562,10 +581,9 @@ for root, dirs, files in os.walk(v['local_playlists']):
     for file in files:
         file_path = os.path.join(root, file)
 
-        if file.endswith('.m3u'):
+        if file.endswith(ext):
 
-            playlist = io.open(
-                file_path, 'r', encoding='utf8').read().splitlines()
+            playlist = readLocalPlaylist(file_path)
 
             # Strip prepend
             playlist = [stripPrepend(track, v['local_prepend'], False)
@@ -578,7 +596,7 @@ for root, dirs, files in os.walk(v['local_playlists']):
             print(('Copying local playlist: ' + file_path))
 
             # Get each track and save to file
-            f = io.open(os.path.join(_local, file),
+            f = io.open(os.path.join(_local, file[:-len(ext)] + '.m3u'),
                         'w+', encoding='utf8')
             for track in playlist:
                 f.write(track + '\n')
@@ -620,8 +638,7 @@ for filename in os.listdir(_local):
     f = io.open(os.path.join(_merged, filename), 'w+', encoding='utf8')
 
     for line in local_tracks:  # Writes local_tracks to merged playlist
-        if not line.startswith('#'):  # Skips m3u tags beginning with #
-            f.write(line + '\n')
+        f.write(line + '\n')
         if line in plex_tracks:  # Remove duplicates
             plex_tracks.remove(line)
 
@@ -684,10 +701,10 @@ br()
 # Copy updated local playlists back to v['local_playlists']
 for root, _, files in os.walk(v['local_playlists']):
     for playlist in files:
-        if playlist.endswith('.m3u'):
+        if playlist.endswith(ext):
             print('Copying updated playlist to local playlists: ' + playlist)
             target_path = os.path.join(root, playlist)
-            local_path = os.path.join(_local, playlist)
+            local_path = os.path.join(_local, playlist[:-len(ext)] + '.m3u')
 
             if os.path.isfile(local_path):
                 shutil.copy2(local_path, target_path)
@@ -699,7 +716,8 @@ for root, _, files in os.walk(v['local_playlists']):
 
 # Copy remaining, new playlists to the root directory
 for playlist in os.listdir(_local):
-    shutil.copy2(os.path.join(_local, playlist), v['local_playlists'])
+    target_path = os.path.join(v['local_playlists'], playlist[:-len('.m3u')] + ext)
+    shutil.copy2(os.path.join(_local, playlist), target_path)
 
 br()
 
